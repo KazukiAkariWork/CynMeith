@@ -1,138 +1,127 @@
-# **Exist**
+# Exist
 
-An abstract strategy game of controlled collapse for two players
+ExIsT la game chien thuat truu tuong cho 2 nguoi choi tren ban co 8 x 8. Muc tieu la buoc doi thu bi Dong Bang: khi bat dau luot, doi thu khong con bat ky hanh dong hop le nao de Dat, Di chuyen, hoac Nhay.
 
-## **INTRODUCTION**
+Tai lieu nay tom tat Core Rulebook v1.0, ban goc.
 
-Exist is a two-player abstract strategy game played on an 8×8 board. Players take turns placing and maneuvering their pieces under strict spatial restrictions. As the board fills, space becomes a scarce resource. Victory is achieved by forcing your opponent into a position where they have no legal actions.
+## Thanh phan
 
-## **COMPONENTS**
+- 1 ban co 8 x 8.
+- 16 quan co hai mat: Trang va Den.
+- Moi nguoi choi bat dau voi 8 quan trong kho.
+- Trang di truoc.
 
-+ 1 8×8 grid game board.  
-+ 8 Black pieces for Player 1  
-+ 8 White pieces for Player 2
+Quan bi loai khoi ban co se doi quyen so huu sang nguoi vua loai no va duoc dua vao kho cua nguoi do. Tong so quan trong game luon la 16, nhung kho cua mot nguoi choi co the vuot qua 8 sau khi bat quan.
 
-Note: Pieces have two sides, a black-colored side and a white-colored side
+## Khai niem
 
-Each player has 8 pieces in their reserve at the start of the game. When gaining an opponent's piece, flip the piece to your color side before deciding to place it on the board because it is now your piece.
+- Empty square: o trong, khong co quan.
+- Reserve: kho quan chua nam tren ban.
+- Adjacent: mot trong 8 o ke canh, tinh ca duong cheo.
+- Line: toan bo hang, cot, hoac duong cheo. Moi duong cheo tren ban deu duoc tinh.
+- Temporary state: trang thai ngay sau khi quan den o dich, truoc khi quan bi loai duoc lay khoi ban.
+- Final state: trang thai sau khi moi muc tieu bi loai da duoc xu ly dong thoi.
 
-## **OBJECTIVE**
+## Gioi han trang thai cuoi
 
-The game ends immediately when one player has no legal actions available on their turn.
+Sau moi hanh dong, trang thai cuoi hop le phai thoa:
 
-## **DEFINITIONS**
+- Moi hang co toi da 2 quan.
+- Moi cot co toi da 2 quan.
+- Moi duong cheo co toi da 2 quan.
+- Moi quan co toi da 2 quan trong 8 o ke cua no.
 
-**Empty Square**: A square with no piece.
+Mot hanh dong co the tam thoi vi pham cac gioi han nay neu hanh dong do tao it nhat 1 muc tieu loai bo hop le, va sau khi loai bo dong thoi thi trang thai cuoi hop le.
 
-**Unused Piece**: A piece still in a player's reserve (off the board).
+## Hanh dong
 
-**Adjacent / 8-Neighbor**: Any of the eight squares orthogonally or diagonally touching a given square.
+Trong luot cua minh, nguoi choi phai thuc hien it nhat 1 hanh dong hop le va toi da 2 hanh dong.
 
-**Line**: A continuous straight sequence of squares in one direction: a row, a column, or a diagonal of any length.
+### Place
 
-**Dispute Line**: A line that contains exactly two pieces total, one of each color.
+Dat 1 quan tu kho len 1 o trong.
 
-## **GLOBAL RESTRICTIONS**
+Place hop le khi:
 
-At all times—except during the specific capture actions described later—the board must obey both of the following rules. Any action that would result in a violation (after captures are resolved) is illegal and must be undone.
+- Nguoi choi con it nhat 1 quan trong kho.
+- O dich dang trong.
+- Sau khi xu ly muc tieu loai bo, trang thai cuoi hop le.
 
-### **Line Restriction**
+### Move
 
-No row, column, or diagonal may contain more than 2 pieces (of any color).
+Di chuyen 1 quan cua ban sang 1 o trong ke ben theo 8 huong.
 
-### **Tile Restriction**
+Move hop le khi:
 
-A piece may never occupy a square whose 8-neighbor area contains more than 2 pieces (of any color).
+- Quan duoc chon thuoc ve ban.
+- O dich dang trong va ke voi o xuat phat.
+- Sau khi xu ly muc tieu loai bo, trang thai cuoi hop le.
 
-**Note: Both restrictions count all pieces on the board, regardless of ownership.**
+Viec quan roi o xuat phat khong tu tao loai bo. Loai bo bang Move chi co the duoc kich hoat boi su xuat hien cua quan tai o dich.
 
-## **SETUP**
+### Jump
 
-1. Place the empty board between the two players.  
-2. Each player takes all 8 pieces of their chosen color and places them in their reserve area off the board.  
-3. The board begins completely empty.
+Nhay 1 quan cua ban qua dung 1 quan dong minh ke ben, roi dap xuong o trong ngay phia sau quan do tren cung hang, cot, hoac duong cheo.
 
-## **ACTIONS**
+Jump hop le khi:
 
-On your turn, you may perform one of the following actions, subject to the turn structure rules below.
+- Quan nhay va quan bi nhay qua deu thuoc ve ban.
+- Quan bi nhay qua nam ke quan nhay.
+- O dap la o ngay phia sau quan bi nhay qua tren cung mot duong thang.
+- O dap dang trong.
+- Chi co dung 1 quan bi nhay qua.
+- Sau khi xu ly muc tieu loai bo, trang thai cuoi hop le.
 
-### **1\. Place**
+Quan bi nhay qua van o nguyen tren ban. Khong duoc nhay qua quan doi thu.
 
-* Requirement: You must have at least one unused piece in your reserve.  
-* How to do it: Take an unused piece from your reserve and put it on any empty square that is legal according to both global restrictions (unless using Tile Capture, see "Capturing").
+## Loai bo
 
-### **2\. Move**
+Moi muc tieu loai bo cua cung mot hanh dong duoc xac dinh tren cung temporary state, danh dau truoc, roi lay khoi ban dong thoi. Mot hanh dong khong tao chuoi loai bo tiep theo.
 
-* Requirement: Select one of your pieces already on the board.  
-* How to do it: Move that piece to an adjacent (orthogonal or diagonal) empty square that is legal according to both global restrictions (unless using Tile Capture).
+### Place va Move: loai bo bang adjacency
 
-## **TURN STRUCTURE**
+Sau khi quan duoc Place hoac Move den o dich, kiem tra moi quan doi thu ke o dich.
 
-Your turn is classified as either a Capture Turn or a Non‑Capture Turn.
+Quan doi thu bi loai neu:
 
-### **Capture Turn *(1 action only)***
+1. Quan vua den o dich ke voi quan doi thu.
+2. Truoc hanh dong, quan doi thu co dung 2 quan ke.
+3. Su xuat hien tai o dich lam so quan ke cua quan doi thu tang tu 2 len 3.
 
-* You perform exactly one action—a Place, Move.  
-* This single action must result in the capture of at least one opponent piece
+Moi quan ke deu duoc tinh, khong phan biet chu so huu. Neu Move tu mot o ke muc tieu sang mot o khac van ke muc tieu, tong so quan ke khong tang, nen khong tao loai bo.
 
-### **Non‑Capture Turn *(up to 2 actions)***
+### Jump: loai bo bang line
 
-* You may perform one or two actions of your choice.  
-* No captures are allowed during a Non‑Capture Turn.  
-* If you take two actions, they must be of different types (e.g., Place then Move, or Move then Place)  
-* You may end your turn after only one action if you wish.  
-* 
+Sau khi quan Jump dap xuong o dich, kiem tra 4 line di qua o dap: hang, cot, va hai duong cheo.
 
-## **CAPTURING**
+Mot line tao muc tieu loai bo neu line do co dung 3 quan:
 
-Capturing is the only time you are permitted to temporarily ignore one of the global restrictions. You cannot capture your own pieces, if any of your actions cause captures of your pieces, the move is considered illegal and needs to be undone. There are two distinct capture methods.
+- Quan vua Jump.
+- Dung 1 quan khac cua nguoi Jump.
+- Dung 1 quan doi thu.
 
-### **A. Line Capture *(Ignores Line Restriction)***
+Quan doi thu tren line do bi loai. Ba quan khong can dung lien nhau, va quan dong minh con lai khong bat buoc la quan vua bi nhay qua.
 
-Condition: You move one of your pieces onto a square that is in one or many Dispute lines that includes that square (diagonal, vertical and horizontal).
+Neu nhieu line cung thoa dieu kien, tat ca muc tieu hop le bi loai. Mot quan chi bi loai mot lan.
 
-Effect: You ignore the Line Restriction for that landing square. After the movement, that opponent piece on that Dispute Line is captured and removed. You gain the opponent's captured piece and put them into your reserve.
+## Cau truc luot
 
-Important: After removal, the entire board must still obey both restrictions. If any illegality remains, the move is illegal and must be undone.
+- Hanh dong dau tien co the co hoac khong co loai bo.
+- Neu hanh dong dau tien loai it nhat 1 quan, luot ket thuc ngay.
+- Neu hanh dong dau tien khong loai quan, nguoi choi co the ket thuc luot hoac lam hanh dong thu hai.
+- Hanh dong thu hai phai khac loai voi hanh dong dau tien.
+- Hanh dong thu hai khong duoc loai bat ky quan nao.
+- Khong duoc bo ca luot neu dang co it nhat 1 hanh dong hop le.
 
-### **B. Tile Capture *(Ignores Tile Restriction)***
+## Ket thuc
 
-Condition: Your action places or moves one of your pieces onto a square such that, before the action is fully resolved, the 8‑neighborhood of an opponent piece would contain more than 2 pieces (any color).
+### Dong Bang
 
-Effect: You temporarily ignore the Tile Restriction for the destination square. After the placement or movement, that opponent piece is captured and removed. You gain the opponent's captured piece and put them into your reserve.
+Khi mot nguoi choi bat dau luot va khong co bat ky hanh dong Place, Move, hoac Jump hop le nao, nguoi do thua ngay. Chi can kiem tra kha nang thuc hien hanh dong dau tien.
 
-Important: After removing the captured piece, every square on the board must again obey both global restrictions. If any square is found to violate a restriction, the action is illegal and must be undone.
+### Harmony
 
-**Note: A capture may remove one or more opponent pieces if multiple are affected simultaneously by the same action. In such cases, you gain all of their captured pieces. If a single Move action satisfies the conditions for both Line Capture and Tile Capture, all eligible opponent pieces are captured.**
+Sau khi mot hanh dong duoc xu ly hoan toan, neu ca 16 quan cung nam tren ban trong mot trang thai hop le, game hoa ngay bang Harmony.
 
-## **Draw**
+Harmony khong yeu cau moi ben so huu dung 8 quan, chi yeu cau tong 16 quan dang ton tai hop le tren ban.
 
-If all 16 pieces are placed on the board at the end of a player turn, the game ends in a draw immediately.
-
-## **QUICK REFERENCE**
-
-| Action | Capture Type Used | Restriction Ignored |
-| :---- | :---- | :---- |
-| Place | Tile Capture | Tile Restriction |
-| Move | Tile and Line Capture | Tile and Line Restriction |
-
-## 
-
-| Turn Type | Actions Allowed | Captures Allowed |
-| :---- | :---- | :---- |
-| Capture Turn | 1 only | Yes (required) |
-| Non‑Capture | 1-2 | No |
-
-## **FREQUENTLY ASKED CLARIFICATIONS**
-
-Q: What if a Dispute Line has more than two pieces?  
-A: By the Line Restriction, no line may ever have more than two pieces. Therefore, a Dispute Line always contains exactly two pieces—one of each color.
-
-Q: Does the captured piece count toward the neighbor total that triggers Tile Capture?  
-A: Yes. The placement or movement increases the neighbor count, causing the opponent piece to exceed the limit of 2, which triggers the capture.
-
-Q: After a capture, what if my own pieces now violate a restriction?  
-A: The entire board is rechecked. If any violation exists, the move is illegal and must be retracted.
-
-Q: Can I voluntarily ignore a restriction just to move somewhere, without capturing?  
-A: No. Restrictions can only be ignored as part of a capture action. If no capture occurs, the move is illegal.  

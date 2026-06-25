@@ -126,7 +126,7 @@ class ExistTurnPolicy:
             max_actions = 2
 
         return {
-            "side": "Black" if self._state.side else "White",
+            "side": "White" if self._state.side else "Black",
             "turn_type": turn_type,
             "actions_used": self._state.actions_this_turn,
             "max_actions": max_actions,

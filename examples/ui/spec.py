@@ -27,6 +27,8 @@ class GameSpec:
     theme: BoardTheme
     show_river: bool = False
     status_hint: str = "Click a piece to select it."
+    menu_subtitle: str = "A turn-based board game built with CynMeith."
+    rules_summary: tuple[str, ...] = ()
     promotion_choices: tuple[str, ...] = ()
     promotion_prompt: str = "Choose promotion piece"
     app_class: type["tk.Tk"] | None = None  # Custom app class for specialized UIs

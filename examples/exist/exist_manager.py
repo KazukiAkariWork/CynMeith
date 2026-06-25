@@ -12,16 +12,18 @@ class ExistManager(MoveManager):
     Supported actions:
     - PLACE: spend one reserve piece to place on an empty square
     - MOVE: move an on-board piece one square in any direction
+    - JUMP: jump one allied piece over an adjacent allied piece to the
+      symmetric empty square beyond it
     - END_TURN: finish a one-action non-capture turn
 
     Current rule interpretation:
     - simulate first, capture second, validate resulting board last
-    - line capture is still based on the pre-move board: moving into a square
-      that lies on an existing dispute line captures the enemy piece on that
-      line
-    - tile capture is checked on the same temporary post-action board before
-      removals, then the captured enemy pieces are removed, and only then are
-      global restrictions re-validated
+    - PLACE and MOVE capture only when the arrival at the destination raises
+      an adjacent enemy from exactly 2 adjacent pieces to exactly 3
+    - JUMP captures only by lines through the landing square that contain
+      exactly 3 pieces: the jumper, one other ally, and one enemy
+    - captures are marked from the temporary post-action board, removed
+      simultaneously, and only then are global restrictions re-validated
     """
 
     def resolve_move(self, move: Move) -> Move | None:
@@ -33,6 +35,8 @@ class ExistManager(MoveManager):
             return self._resolve_place(move)
         if action_type == "MOVE":
             return self._resolve_move_existing(move)
+        if action_type == "JUMP":
+            return self._resolve_jump(move)
 
         return None
 
@@ -72,7 +76,12 @@ class ExistManager(MoveManager):
             return None
         simulation._set_at(move.end, placed_piece)
 
-        captured_positions = self._find_tile_captures(simulation, side)
+        captured_positions = self._find_adjacency_captures(
+            self.board,
+            simulation,
+            move.end,
+            side,
+        )
         if captured_positions:
             self._remove_positions(simulation, captured_positions)
 
@@ -97,10 +106,9 @@ class ExistManager(MoveManager):
 
         Approach:
         - simulate the moved piece first
-        - derive line captures from the original board
-        - derive tile captures from the temporary post-move board
-        - all captures are applied together in simulation before the final
-          legality check
+        - derive adjacency captures by comparing the pre-action board with the
+          temporary post-move board
+        - apply captures in simulation before the final legality check
         """
         if not self.board.is_in_bounds(move.start) or not self.board.is_in_bounds(move.end):
             return None
@@ -112,12 +120,6 @@ class ExistManager(MoveManager):
             return None
         if piece.position.chebyshev_to(move.end) != 1:
             return None
-        line_captures = self._find_line_captures(
-            self.board,
-            move.start,
-            move.end,
-            piece.side,
-        )
 
         simulation = BoardSimulation(self.board)
         actor = simulation.at(move.start)
@@ -125,9 +127,11 @@ class ExistManager(MoveManager):
             return None
         simulation._apply_move(move, actor)
 
-        captured_positions = self._merge_unique_positions(
-            line_captures,
-            self._find_tile_captures(simulation, piece.side),
+        captured_positions = self._find_adjacency_captures(
+            self.board,
+            simulation,
+            move.end,
+            piece.side,
         )
         if captured_positions:
             self._remove_positions(simulation, captured_positions)
@@ -139,81 +143,130 @@ class ExistManager(MoveManager):
         extra["effects"] = EffectPresets.captures(*captured_positions)
         return Move(move.start, move.end, "MOVE", extra)
 
-    def _find_line_captures(
+    def _resolve_jump(self, move: Move) -> Move | None:
+        """
+        Resolve a jump over an adjacent allied piece.
+
+        The jumping piece moves two squares in any straight or diagonal
+        direction. The midpoint must contain an allied piece, and the landing
+        square must be empty. Jumps capture by making a line through the
+        landing square contain exactly the jumper, one other ally, and one
+        enemy.
+        """
+        if not self.board.is_in_bounds(move.start) or not self.board.is_in_bounds(move.end):
+            return None
+
+        piece = self.board.at(move.start)
+        if piece is None or piece.symbol.upper() != "X":
+            return None
+        if not self.board.is_empty(move.end):
+            return None
+        if not self._is_valid_jump_geometry(move.start, move.end):
+            return None
+
+        midpoint = self._jump_midpoint(move.start, move.end)
+        jumped_piece = self.board.at(midpoint)
+        if jumped_piece is None or jumped_piece.side != piece.side:
+            return None
+
+        simulation = BoardSimulation(self.board)
+        actor = simulation.at(move.start)
+        if actor is None:
+            return None
+        simulation._apply_move(move, actor)
+
+        captured_positions = self._find_jump_line_captures(
+            simulation,
+            move.end,
+            piece.side,
+        )
+        if captured_positions:
+            self._remove_positions(simulation, captured_positions)
+
+        if not self._board_obeys_restrictions(simulation):
+            return None
+
+        extra = self._build_extra_info(move)
+        extra["effects"] = EffectPresets.captures(*captured_positions)
+        return Move(move.start, move.end, "JUMP", extra)
+
+    def _find_jump_line_captures(
         self,
         board: Board | BoardSimulation,
-        move_start: Coord,
         destination: Coord,
         moving_side: bool,
     ) -> list[Coord]:
         """
-        Return enemy positions captured by the line-capture rule.
+        Return enemy positions captured by the jump line-capture rule.
 
-        This implementation treats a line capture as:
-        - the destination square lies on a pre-existing dispute line
-        - that line contains exactly two occupied squares
-        - the two occupied squares are one piece of each color
-
-        The moving piece's current square must not be one of the two dispute
-        line pieces. In other words, line capture is "moving into" an existing
-        dispute line, not sliding one of the dispute-line endpoints along that
-        same line.
+        A line through the landing square captures when the temporary board
+        contains exactly 3 pieces on that full row, column, or diagonal:
+        the jumper at destination, one other allied piece, and one enemy.
         """
         captured: list[Coord] = []
+        destination_piece = board.at(destination)
+        if destination_piece is None or destination_piece.side != moving_side:
+            return captured
 
         for line_start, line_end, criteria in self._iter_lines_through_position(
             board, destination
         ):
-            if board.count_pieces_line(line_start, line_end, criteria) != 2:
-                continue
-
-            occupied_positions = [
-                position
+            occupied = [
+                (position, piece)
                 for position, piece in board.iter_enumerate_line(
                     line_start, line_end, criteria
                 )
                 if piece is not None
             ]
-            if len(occupied_positions) != 2:
-                continue
-            if move_start in occupied_positions:
+            if len(occupied) != 3:
                 continue
 
-            pieces = [board.at(position) for position in occupied_positions]
-            first_piece = pieces[0]
-            second_piece = pieces[1]
-            assert first_piece is not None
-            assert second_piece is not None
+            allies = [
+                (position, piece)
+                for position, piece in occupied
+                if piece.side == moving_side
+            ]
+            enemies = [
+                (position, piece)
+                for position, piece in occupied
+                if piece.side != moving_side
+            ]
 
-            if first_piece.side == second_piece.side:
+            if len(allies) != 2 or len(enemies) != 1:
+                continue
+            if not any(position == destination for position, _piece in allies):
                 continue
 
-            for position, piece in zip(occupied_positions, pieces):
-                if piece.side != moving_side:
-                    captured.append(position)
+            captured.append(enemies[0][0])
 
-        return captured
+        return self._merge_unique_positions(captured)
 
-    def _find_tile_captures(
+    def _find_adjacency_captures(
         self,
-        board: BoardSimulation,
+        before_board: Board | BoardSimulation,
+        after_board: BoardSimulation,
+        destination: Coord,
         moving_side: bool,
     ) -> list[Coord]:
         """
-        Return enemy positions captured by the tile-capture rule.
+        Return enemy positions captured by PLACE or MOVE adjacency pressure.
 
-        This scans the temporary post-action board and marks every enemy piece
-        whose "self + adjacent pieces" occupancy exceeds 3.
+        Only enemies adjacent to the destination can be captured, and only if
+        the arrival at the destination raises their adjacent-piece count from
+        exactly 2 to exactly 3.
         """
         captured: list[Coord] = []
-        for position, piece in board.iter_enumerate():
+        for position in self._iter_adjacent_positions(after_board, destination):
+            piece = after_board.at(position)
             if piece is None or piece.side == moving_side:
                 continue
-            if self._count_tile_occupancy(board, position) > 3:
+            before_count = self._count_adjacent_pieces(before_board, position)
+            after_count = self._count_adjacent_pieces(after_board, position)
+            if before_count == 2 and after_count == 3:
                 captured.append(position)
         return captured
 
-    def _board_obeys_restrictions(self, board: BoardSimulation) -> bool:
+    def _board_obeys_restrictions(self, board: Board | BoardSimulation) -> bool:
         """Check that both global restrictions hold on the given board state."""
         return self._obeys_line_restrictions(board) and self._obeys_tile_restrictions(
             board
@@ -229,19 +282,22 @@ class ExistManager(MoveManager):
 
         return True
 
-    def _obeys_tile_restrictions(self, board: BoardSimulation) -> bool:
+    def _obeys_tile_restrictions(self, board: Board | BoardSimulation) -> bool:
         """Each occupied square must have tile occupancy <= 3."""
         for position, piece in board.iter_enumerate():
             if piece is None:
                 continue
-            if self._count_tile_occupancy(board, position) > 3:
+            if self._count_adjacent_pieces(board, position) > 2:
                 return False
         return True
 
     @staticmethod
-    def _count_tile_occupancy(board: BoardSimulation, position: Coord) -> int:
-        """Count the piece itself plus all occupied adjacent squares."""
-        count = 1
+    def _count_adjacent_pieces(
+        board: Board | BoardSimulation,
+        position: Coord,
+    ) -> int:
+        """Count occupied adjacent squares around a position."""
+        count = 0
         for dr in (-1, 0, 1):
             for dc in (-1, 0, 1):
                 if dr == 0 and dc == 0:
@@ -250,6 +306,22 @@ class ExistManager(MoveManager):
                 if board.is_in_bounds(neighbor) and board.at(neighbor) is not None:
                     count += 1
         return count
+
+    @staticmethod
+    def _iter_adjacent_positions(
+        board: Board | BoardSimulation,
+        position: Coord,
+    ) -> list[Coord]:
+        """Return in-bounds adjacent positions around a square."""
+        positions: list[Coord] = []
+        for dr in (-1, 0, 1):
+            for dc in (-1, 0, 1):
+                if dr == 0 and dc == 0:
+                    continue
+                neighbor = position + Coord(dr, dc)
+                if board.is_in_bounds(neighbor):
+                    positions.append(neighbor)
+        return positions
 
     @staticmethod
     def _remove_positions(board: BoardSimulation, positions: list[Coord]) -> None:
@@ -266,6 +338,20 @@ class ExistManager(MoveManager):
                 if position not in merged:
                     merged.append(position)
         return merged
+
+    @staticmethod
+    def _is_valid_jump_geometry(start: Coord, end: Coord) -> bool:
+        delta = end - start
+        return (
+            max(abs(delta.r), abs(delta.c)) == 2
+            and delta.r % 2 == 0
+            and delta.c % 2 == 0
+            and (delta.r == 0 or delta.c == 0 or abs(delta.r) == abs(delta.c))
+        )
+
+    @staticmethod
+    def _jump_midpoint(start: Coord, end: Coord) -> Coord:
+        return Coord((start.r + end.r) // 2, (start.c + end.c) // 2)
 
     @staticmethod
     def _iter_lines_through_position(

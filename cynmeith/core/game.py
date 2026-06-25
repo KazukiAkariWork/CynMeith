@@ -211,29 +211,28 @@ class Game:
         move_type: MoveType = "",
         extra_info: MoveExtraInfo | None = None,
     ) -> bool:
-        if self.is_over:
-            return False
         try:
-            move = Move(start, end, move_type, extra_info)
-            resolved_move = self.board.manager.resolve_move(move)
-            if resolved_move is None:
-                return False
-            piece = self.board.manager.get_actor_piece(resolved_move)
-            if piece is None:
-                return False
-            if not self.turn_policy.can_move(self, piece, resolved_move):
-                return False
-            if self.phase_system is not None and not self.phase_system.can_move(
-                self, piece, resolved_move
-            ):
-                return False
-            if self.resource_system is not None and not self.resource_system.can_move(
-                self, piece, resolved_move
-            ):
-                return False
+            self.preview_move(start, end, move_type, extra_info)
         except PositionError:
             return False
+        except (InvalidMoveError, PieceError):
+            return False
         return True
+
+    def preview_move(
+        self,
+        start: Coord,
+        end: Coord,
+        move_type: MoveType = "",
+        extra_info: MoveExtraInfo | None = None,
+    ) -> Move:
+        resolved_move, _piece = self._resolve_move_for_gameplay(
+            start,
+            end,
+            move_type,
+            extra_info,
+        )
+        return resolved_move
 
     def move(
         self,
@@ -242,26 +241,12 @@ class Game:
         move_type: MoveType = "",
         extra_info: MoveExtraInfo | None = None,
     ) -> None:
-        if self.is_over:
-            raise InvalidMoveError("Game is already over.")
-
-        move = Move(start, end, move_type, extra_info)
-        resolved_move = self.board.manager.resolve_move(move)
-        if resolved_move is None:
-            raise InvalidMoveError("Invalid move!")
-        piece = self.board.manager.get_actor_piece(resolved_move)
-        if piece is None:
-            raise PieceError("No actor piece found for this move")
-        if not self.turn_policy.can_move(self, piece, resolved_move):
-            raise InvalidMoveError("Move is not allowed by the active turn policy.")
-        if self.phase_system is not None and not self.phase_system.can_move(
-            self, piece, resolved_move
-        ):
-            raise InvalidMoveError("Move is not allowed in the current phase.")
-        if self.resource_system is not None and not self.resource_system.can_move(
-            self, piece, resolved_move
-        ):
-            raise InvalidMoveError("Move is not allowed by the active resource system.")
+        resolved_move, piece = self._resolve_move_for_gameplay(
+            start,
+            end,
+            move_type,
+            extra_info,
+        )
 
         self.board.manager.apply_move(resolved_move, piece)
         self.turn_policy.after_move(self, piece, resolved_move)
@@ -344,6 +329,38 @@ class Game:
             if outcome is not None:
                 return outcome
         return None
+
+    def _resolve_move_for_gameplay(
+        self,
+        start: Coord,
+        end: Coord,
+        move_type: MoveType = "",
+        extra_info: MoveExtraInfo | None = None,
+    ) -> tuple[Move, Piece]:
+        if self.is_over:
+            raise InvalidMoveError("Game is already over.")
+
+        move = Move(start, end, move_type, extra_info)
+        resolved_move = self.board.manager.resolve_move(move)
+        if resolved_move is None:
+            raise InvalidMoveError("Invalid move!")
+
+        piece = self.board.manager.get_actor_piece(resolved_move)
+        if piece is None:
+            raise PieceError("No actor piece found for this move")
+
+        if not self.turn_policy.can_move(self, piece, resolved_move):
+            raise InvalidMoveError("Move is not allowed by the active turn policy.")
+        if self.phase_system is not None and not self.phase_system.can_move(
+            self, piece, resolved_move
+        ):
+            raise InvalidMoveError("Move is not allowed in the current phase.")
+        if self.resource_system is not None and not self.resource_system.can_move(
+            self, piece, resolved_move
+        ):
+            raise InvalidMoveError("Move is not allowed by the active resource system.")
+
+        return resolved_move, piece
 
     def _reset_game_systems(self) -> None:
         self.turn_policy.reset()

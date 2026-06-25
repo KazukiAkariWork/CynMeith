@@ -54,6 +54,23 @@ class ExistGame(Game):
             self._augment_extra_info(normalized_type, extra_info),
         )
 
+    def preview_move(
+        self,
+        start: Coord,
+        end: Coord,
+        move_type: str = "",
+        extra_info: dict[str, Any] | None = None,
+    ) -> Move:
+        normalized_type = self._normalize_action_type(move_type)
+        if normalized_type == "PLACE" and not self.reserves.has_pieces(self.current_side):
+            raise InvalidMoveError("No reserve pieces available to place.")
+        return super().preview_move(
+            start,
+            end,
+            normalized_type,
+            self._augment_extra_info(normalized_type, extra_info),
+        )
+
     def move(
         self,
         start: Coord,
@@ -146,6 +163,24 @@ class ExistGame(Game):
     def _capture_state_snapshot(self) -> GameStateSnapshot:
         return super()._capture_state_snapshot()
 
+    def _resolve_move_for_gameplay(
+        self,
+        start: Coord,
+        end: Coord,
+        move_type: str = "",
+        extra_info: dict[str, Any] | None = None,
+    ):
+        normalized_type = self._normalize_action_type(move_type)
+        if normalized_type == "PLACE" and not self.reserves.has_pieces(self.current_side):
+            raise InvalidMoveError("No reserve pieces available to place.")
+
+        return super()._resolve_move_for_gameplay(
+            start,
+            end,
+            normalized_type,
+            self._augment_extra_info(normalized_type, extra_info),
+        )
+
     def _apply_reserve_updates(self, moving_side: bool, move: Move) -> None:
         """Apply reserve gain/spend rules after a committed move."""
         action_type = self._normalize_action_type(move.move_type)
@@ -185,7 +220,7 @@ class ExistGame(Game):
 
 
 class ExistStalemateCondition(WinCondition):
-    """Lose if the side to start its turn has no legal PLACE or MOVE actions."""
+    """Lose if the side to start its turn has no legal action."""
 
     def evaluate(self, game: "Game") -> GameOutcome | None:
         if not isinstance(game, ExistGame):
@@ -209,22 +244,25 @@ class ExistStalemateCondition(WinCondition):
             for destination in piece.iter_move_candidates(game.board):
                 if game.can_move(piece.position, destination, "MOVE"):
                     return None
+            for destination in game.board.iter_positions():
+                if game.can_move(piece.position, destination, "JUMP"):
+                    return None
 
         return GameOutcome(not current_side, "win", "No legal actions available.")
 
 
 class ExistAllPiecesCondition(WinCondition):
-    """Draw if all 16 pieces are on the board at the end of a turn."""
+    """Draw by Harmony if all 16 pieces are on a legal final board state."""
 
     def evaluate(self, game: "Game") -> GameOutcome | None:
         if not isinstance(game, ExistGame):
             return None
-        if game.turn_policy.snapshot().actions_this_turn != 0:
-            return None
 
         piece_count = sum(1 for _ in game.board.iter_pieces())
-        if piece_count == 16:
-            return GameOutcome(None, "draw", "All 16 pieces are on the board.")
+        if piece_count == 16 and game.board.manager._board_obeys_restrictions(
+            game.board
+        ):
+            return GameOutcome(None, "draw", "Harmony: all 16 pieces are on the board.")
         return None
 
 
@@ -245,16 +283,26 @@ def build_game_spec() -> GameSpec:
         title="Exist",
         create_game=_create_exist_game,
         theme=BoardTheme(
-            light_color="#efe4c8",
-            dark_color="#7f6a4f",
-            highlight_color="#f0c94d",
-            selected_color="#28536b",
-            piece_color_true="#111111",
-            piece_color_false="#faf7f0",
+            light_color="#eadfca",
+            dark_color="#6f8f72",
+            highlight_color="#f4c95d",
+            selected_color="#30c5d2",
+            piece_color_true="#f7f2e8",
+            piece_color_false="#161a1d",
         ),
         status_hint=(
-            "Use Place for reserve drops, Move for adjacent steps, and End Turn "
-            "after a one-action non-capture turn."
+            "Use Place, Move, or Jump. Place/Move capture by adjacency pressure; "
+            "Jump captures on three-piece lines."
+        ),
+        menu_subtitle="An abstract strategy game of controlled collapse.",
+        rules_summary=(
+            "Goal: leave the opponent with no legal action at the start of their turn.",
+            "Place a reserve piece, Move one step to an adjacent empty square, or Jump over an adjacent allied piece.",
+            "Final board states allow at most two pieces on any row, column, or diagonal, and at most two adjacent pieces around each piece.",
+            "Place and Move capture adjacent enemies only when the arrival raises them from exactly two adjacent pieces to exactly three.",
+            "Jump captures enemies on any line through the landing square with exactly the jumper, one other ally, and one enemy.",
+            "A first action that captures ends the turn. A second action must be a different type and cannot capture.",
+            "Captured pieces join your reserve. If all 16 pieces are on a legal board after any action, the game ends in Harmony.",
         ),
         app_class=ExistTkGameApp,
     )
